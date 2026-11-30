@@ -209,6 +209,14 @@ static int sdl_poll(u64* b, i32* lx, i32* ly, i32* rx, i32* ry){
         float gy[3]={0,0,0}, ac[3]={0,9.80665f,0};
         if(sdl_gcsensor(g,2,gy,3)==0){ const float tw=6.2831853f;
           if(sdl_gchassensor(g,1)) sdl_gcsensor(g,1,ac,3);
+          /* [Input] motion_invert (issue 36: Joy-Cons aimed the wrong way left/right). A mirror, so the motion stays one
+             a real controller could make: left/right flips the turns about up and forward and the sideways gravity,
+             up/down flips the turns about sideways and forward and the vertical gravity */
+          { extern int g_opt_motion_inv; int inv=g_opt_motion_inv;
+            if(inv<0){ const char* nm=sdl_gcname(g); inv= nm && (strstr(nm,"Joy-Con") || strstr(nm,"Joy Con") || strstr(nm,"JoyCon"))? 1 : 0; }
+            if(inv&1){ gy[1]=-gy[1]; gy[2]=-gy[2]; ac[0]=-ac[0]; }
+            if(inv&2){ gy[0]=-gy[0]; gy[2]=-gy[2]; ac[1]=-ac[1]; }
+            static int said_inv=-2; if(said_inv!=inv){ said_inv=inv; LOG("input: motion %s\n",inv==0? "as the controller reports it" : inv==1? "left/right flipped" : inv==2? "up/down flipped" : "both axes flipped"); } }
           g_motion_gyro[0]=gy[0]/tw; g_motion_gyro[1]=-gy[2]/tw; g_motion_gyro[2]=gy[1]/tw;
           g_motion_acc[0]=-ac[0]/9.80665f; g_motion_acc[1]=ac[2]/9.80665f; g_motion_acc[2]=-ac[1]/9.80665f;
           g_motion_ns=plat_ns(); }

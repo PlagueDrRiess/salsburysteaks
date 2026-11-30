@@ -372,6 +372,7 @@ static void ini_apply(const char* k, const char* v){
     else if(!strcmp(k,"button_icons")) snprintf(g_opt_button_icons,sizeof g_opt_button_icons,"%s",v);
     else if(!strcmp(k,"controller_api")) g_opt_ctrl_api= !strcmp(v,"sdl")? 1 : !strcmp(v,"xinput")? 2 : 0;
     else if(!strcmp(k,"controller_index")){ g_opt_ctrl_index=atoi(v); if(g_opt_ctrl_index<0) g_opt_ctrl_index=0; }
+    else if(!strcmp(k,"motion_invert")){ extern int g_opt_motion_inv; g_opt_motion_inv= !strcmp(v,"none")? 0 : !strcmp(v,"x")? 1 : !strcmp(v,"y")? 2 : !strcmp(v,"xy")? 3 : -1; }   /* backend_win32.c; auto = -1 */
     else if(!strcmp(k,"rumble")){ extern int g_opt_rumble; g_opt_rumble=atoi(v); if(g_opt_rumble<0) g_opt_rumble=0; if(g_opt_rumble>200) g_opt_rumble=200; }   /* svc_hid.c */
     else if(!strcmp(k,"stick_deadzone")){ g_opt_deadzone=atoi(v); if(g_opt_deadzone<0) g_opt_deadzone=0; if(g_opt_deadzone>30000) g_opt_deadzone=30000; }
     else if(!strcmp(k,"language")) g_opt_lang= (*v>='0' && *v<='9')? atoi(v) : -1;   /* auto (or anything not a number): the system's */
@@ -548,6 +549,7 @@ static const IniOpt INI_INPUT[]={
   {"controller_index","0","0 = first connected controller, 1.. = that controller (in connection order) is player 1"},
   {"stick_deadzone","7000","stick dead zone (0..30000, out of 32767)"},
   {"rumble","100","controller rumble strength in percent (0 = off, up to 200): the game's HD rumble on the pad's two motors"},
+  {"motion_invert","auto","motion aiming with a controller's gyro: none, x (left/right flipped), y (up/down flipped) or xy.\n;   auto = x for Joy-Cons (they turned the aim the wrong way), none for other controllers"},
   {NULL,NULL,NULL}};
 #if defined(_WIN32) || defined(SWR_HAVE_KEYBIND)
 /* the bind_ lines after [Input]'s options (backend_win32.c / backend_x11.c has the list and the defaults) */

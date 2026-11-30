@@ -192,6 +192,7 @@ static u64 g_hold_type=0, g_comm_mode=0, g_handheld_mode=0;
    index: 0 left, 1 right) as {low amplitude, low frequency, high amplitude, high frequency}. The backends read it as
    a standard pad's two motors (hid_rumble_get) */
 int g_opt_rumble=100;   /* ini [Input] rumble: strength in percent, 0 = off */
+int g_opt_motion_inv=-1;   /* ini [Input] motion_invert: -1 auto (Joy-Cons x), 0 none, 1 x, 2 y, 3 xy (backend_win32.c) */
 /* kept per whole handle: the game sends values for every pad style it set up (handheld, full key, both Joy-Con sides)
    in one go, and with only two slots the zeros for the styles not in use overwrote the real rumble at once, so a
    DualSense never rumbled (2026-11-20). The pad takes the strongest of all handles refreshed lately */

@@ -4,6 +4,13 @@ Fixes and changes per release. Found a problem? Please use the
 [bug report form](../../issues/new?template=bug_report.yml) and attach `Metroid Prime 4 Beyond.log`: it holds the
 timings and errors needed to trace most issues, and one report per problem keeps each one easy to track.
 
+## 2026.11.36
+
+### Joy-Con motion aim turns the right way (issue 36)
+With Joy-Cons, turning the controller right turned the aim left. Joy-Cons now have left/right flipped by default.
+The new `motion_invert` line in the ini's `[Input]` section picks it yourself: `auto` (the default: flipped for
+Joy-Cons only), `none`, `x` (left/right), `y` (up/down) or `xy` (both).
+
 ## 2026.11.35
 
 ### Fewer freezes when a cutscene brings in new shaders (issue 8, RecompLauncher reports)
