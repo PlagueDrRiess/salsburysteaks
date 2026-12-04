@@ -418,8 +418,8 @@ static u64 mouse_bits(void){
 
 /* Mouse look: grab pointer while focused and menu closed, accumulate relative motion */
 static volatile int g_mdx, g_mdy;
-static int g_last_x, g_last_y, g_warping;
-static void mouse_warp_centre(void){ g_warping=1; XWarpPointer(dpy,None,win,0,0,0,0,g_ww/2,g_wh/2); XFlush(dpy); }
+static int g_last_x, g_last_y, g_warping; static u64 g_warp_ns;
+static void mouse_warp_centre(void){ g_warping=1; g_warp_ns=plat_ns(); XWarpPointer(dpy,None,win,0,0,0,0,g_ww/2,g_wh/2); XFlush(dpy); }
 static void mouse_grab_sync(void){
   extern int g_opt_mouse_aim; static u64 retry;
   int want= g_opt_mouse_aim && g_focused && !ov_is_open();
@@ -437,7 +437,9 @@ extern void ov_input_mouse(float x, float y);
 static void mouse_motion(int x, int y){
   if(!g_grabbed){ ov_input_mouse((float)x,(float)y); return; }
   int cx=g_ww/2, cy=g_wh/2;
-  if(g_warping && x==cx && y==cy){ g_warping=0; g_last_x=x; g_last_y=y; return; }
+  if(g_warping){
+    if(abs(x-cx)<=4 && abs(y-cy)<=4){ g_warping=0; g_last_x=x; g_last_y=y; return; }
+    if(plat_ns()-g_warp_ns>50000000ull) g_warping=0; }
   __atomic_fetch_add(&g_mdx,x-g_last_x,__ATOMIC_RELAXED);
   __atomic_fetch_add(&g_mdy,y-g_last_y,__ATOMIC_RELAXED);
   g_last_x=x; g_last_y=y;
