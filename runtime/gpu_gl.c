@@ -5293,7 +5293,11 @@ static int seed_feed(void){
 /* ---- preparing shaders before play (main.c holds the game at its first image while this says "not done"). The seed's
    translations, the shader list, the helpers' builds and the draw-state warm-up (shader_helper.inc) all finish here, with
    a progress bar and the window title, instead of during play. Esc skips it; SWR_NO_PREPARE=1: off */
+#ifdef _WIN32
 static u32 prep_file_recs(const char* path, u32 rec){ FILE* f=fopen(path,"rb"); if(!f) return 0; _fseeki64(f,0,SEEK_END); long long n=_ftelli64(f); fclose(f); return n>0? (u32)(n/rec) : 0; }
+#else
+static u32 prep_file_recs(const char* path, u32 rec){ FILE* f=fopen(path,"rb"); if(!f) return 0; fseeko(f,0,SEEK_END); long long n=(long long)ftello(f); fclose(f); return n>0? (u32)(n/rec) : 0; }
+#endif
 static u32 prep_jobs_left(void){ u32 n=0; PDir d; if(plat_dir_open(&d,"shader_cache/jobs")) return 0;
   while(plat_dir_next(&d)){ size_t l=strlen(d.name); if(d.is_dir) continue; if((l>5 && !strcmp(d.name+l-5,".pjob")) || (l>4 && !strcmp(d.name+l-4,".job")) || strstr(d.name,".c")) n++; }
   plat_dir_close(&d); return n; }
