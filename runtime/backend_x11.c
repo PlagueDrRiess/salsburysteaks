@@ -402,12 +402,24 @@ static void key_state(int vk, int down){
 static u64 keys_bits(void){ u64 k=0; bind_init();
   for(int w=0;w<4;w++){ u64 m=keys_down[w]; while(m){ k|=g_bind_key[w*64+__builtin_ctzll(m)]; m&=m-1; } }
   return k; }
-static u64 mouse_bits(void){ u64 k=0; bind_init(); for(int i=0;i<5;i++) if(mouse_down&(1u<<i)) k|=g_bind_mouse[i]; return k; }
+static u64 mouse_bits(void){
+  extern int g_opt_mouse_aim; if(!g_opt_mouse_aim || ov_is_open()) return 0;
+  u32 btn=mouse_down; u64 k=0; bind_init();
+  { extern volatile unsigned long long g_cam_seen_ns, g_ret_seen_ns; extern u64 g_pad_buttons_now;
+    u64 cs=g_cam_seen_ns, rs=g_ret_seen_ns, now=plat_ns();
+    int menu=(!cs || now-cs>250000000ull) && (!rs || now-rs>250000000ull) && !((g_pad_buttons_now>>8)&1);
+    if(menu){
+      if(btn&1) k|=1ull<<0;
+      if(btn&2) k|=(!cs && !rs)? 1ull<<1 : g_bind_mouse[1];
+      for(int i=2;i<5;i++) if((btn>>i)&1) k|=g_bind_mouse[i];
+      return k; } }
+  for(int i=0;i<5;i++) if((btn>>i)&1) k|=g_bind_mouse[i];
+  return k; }
 
 /* Mouse look: grab pointer while focused and menu closed, accumulate relative motion */
 static volatile int g_mdx, g_mdy;
-static int g_last_x, g_last_y, g_warping;
-static void mouse_warp_centre(void){ g_warping=1; XWarpPointer(dpy,None,win,0,0,0,0,g_ww/2,g_wh/2); XFlush(dpy); }
+static int g_last_x, g_last_y, g_warping; static u64 g_warp_ns;
+static void mouse_warp_centre(void){ g_warping=1; g_warp_ns=plat_ns(); XWarpPointer(dpy,None,win,0,0,0,0,g_ww/2,g_wh/2); XFlush(dpy); }
 static void mouse_grab_sync(void){
   extern int g_opt_mouse_aim; static u64 retry;
   int want= g_opt_mouse_aim && g_focused && !ov_is_open();
@@ -425,7 +437,9 @@ extern void ov_input_mouse(float x, float y);
 static void mouse_motion(int x, int y){
   if(!g_grabbed){ ov_input_mouse((float)x,(float)y); return; }
   int cx=g_ww/2, cy=g_wh/2;
-  if(g_warping && x==cx && y==cy){ g_warping=0; g_last_x=x; g_last_y=y; return; }
+  if(g_warping){
+    if(abs(x-cx)<=4 && abs(y-cy)<=4){ g_warping=0; g_last_x=x; g_last_y=y; return; }
+    if(plat_ns()-g_warp_ns>50000000ull) g_warping=0; }
   __atomic_fetch_add(&g_mdx,x-g_last_x,__ATOMIC_RELAXED);
   __atomic_fetch_add(&g_mdy,y-g_last_y,__ATOMIC_RELAXED);
   g_last_x=x; g_last_y=y;
@@ -436,6 +450,17 @@ static void mouse_apply(i32* rx, i32* ry){
   static float vx, vy; static u64 last;
   if(!g_opt_mouse_aim){ vx=vy=0; last=0; return; }
   u64 now=plat_ns(); float dt= last? (float)((now-last)/1e9) : 0.016f; last=now; if(dt<0.001f) dt=0.001f; if(dt>0.1f) dt=0.1f;
+  { extern int g_opt_mouse_mode; extern volatile long long g_raw_mx, g_raw_my; extern volatile unsigned long long g_raw_used_ns;
+    extern u64 g_pad_buttons_now; int locking=(g_pad_buttons_now>>8)&1;
+    if(locking && g_opt_mouse_mode==2){ __atomic_store_n(&g_raw_mx,0,__ATOMIC_RELAXED); __atomic_store_n(&g_raw_my,0,__ATOMIC_RELAXED);
+      extern volatile long long g_ret_mx, g_ret_my; extern volatile unsigned long long g_ret_seen_ns;
+      if(g_ret_seen_ns && now-g_ret_seen_ns<100000000ull){
+        if(dx||dy){ __atomic_fetch_add(&g_ret_mx,(long long)dx,__ATOMIC_RELAXED); __atomic_fetch_add(&g_ret_my,(long long)dy,__ATOMIC_RELAXED); }
+        vx=vy=0; return; } }
+    if(g_opt_mouse_mode==2 && !locking && g_raw_used_ns && now-g_raw_used_ns<100000000ull){
+      if(dx||dy){ __atomic_fetch_add(&g_raw_mx,(long long)dx,__ATOMIC_RELAXED); __atomic_fetch_add(&g_raw_my,(long long)dy,__ATOMIC_RELAXED); }
+      static int said; if(!said){ said=1; LOG("input: raw mouse aim in use (the mouse turns the camera itself)\n"); }
+      vx=vy=0; return; } }
   { extern int g_opt_mouse_mode; extern volatile float g_motion_acc[3]; extern volatile long long g_motion_pend_u[3]; extern volatile unsigned long long g_motion_mouse_ns;
     if(g_opt_mouse_mode==1){ double k=(double)g_opt_mouse_sens/100.0/40000.0*1e6; static int said; if(!said){ said=1; LOG("input: mouse drives the motion sensor (Pointer mode)\n"); }
       if(dx||dy){ __atomic_fetch_add(&g_motion_pend_u[0],(long long)((double)dy*k),__ATOMIC_RELAXED); __atomic_fetch_add(&g_motion_pend_u[2],(long long)((double)dx*k),__ATOMIC_RELAXED); }
@@ -477,6 +502,7 @@ static int ovk_from_keysym(KeySym k){
     case XK_Escape: return 6; case XK_Tab: return 7; case XK_Prior: return 8; case XK_Next: return 9; case XK_space: return 10; case XK_Home: return 11; case XK_End: return 12; }
   return 0; }
 void backend_request_quit(void){ g_quit=1; }
+void wp_arm_rw(u64 guest){ (void)guest; }
 static void key_down(XKeyEvent* e){
   KeySym k=XLookupKeysym(e,0);
   int once=key_once(k,1);
